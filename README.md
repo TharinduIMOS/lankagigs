@@ -1,36 +1,22 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# LankaGigs 🇱🇰
 
-## Getting Started
+Marketplace for Sri Lankan creative freelancers: portfolios, gigs with Basic/Standard/Premium packages, orders, chat, reviews, wallet and an admin panel. Payments via PayHere or bank slip (escrow), or booking-only mode.
 
-First, run the development server:
-
+## Run locally
 ```bash
+cp .env.example .env        # fill DATABASE_URL etc.
+npm install
+npx prisma migrate deploy
+ADMIN_EMAIL=you@example.com ADMIN_PASSWORD='a-strong-password' npm run db:seed
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+See `CLAUDE.md` for architecture, security rules and roadmap.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Production checklist
+- HTTPS (Cloudflare in front), `APP_URL` set to the real domain
+- Strong `CRON_SECRET`; call `/api/cron` hourly
+- PayHere live merchant ID/secret, `PAYHERE_SANDBOX=false`, notify URL reachable
+- Persistent disk for `STORAGE_DIR` (VPS) or add an S3/R2 adapter in `src/lib/storage.ts`
+- Daily Postgres backups
+- Legal pages reviewed by a lawyer
