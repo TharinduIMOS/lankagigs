@@ -30,7 +30,7 @@ Next.js 15 (App Router, server actions) · TypeScript · Tailwind v4 · PostgreS
 ## Deployment (Vercel)
 - `vercel.json`: build runs `scripts/vercel-build.sh` (migrate + seed on the unpooled URL, then `next build`); daily cron hits `/api/cron` (Vercel sends `CRON_SECRET` as Bearer).
 - Postgres on Neon: `DATABASE_URL` (pooled, runtime); migrations use `DIRECT_URL` or Neon's `DATABASE_URL_UNPOOLED` if set.
-- Files: set `S3_*` env vars (Cloudflare R2, private bucket); without them storage is local disk. Uploads are capped at 4 MB on Vercel (`MAX_UPLOAD_MB` in constants).
+- Files: object storage via `S3_*` env vars (Cloudflare R2) or the Neon integration's `AWS_*` vars (bucket auto-detected, see `src/lib/storage-config.ts`); without them storage is local disk. Uploads are capped at 4 MB on Vercel (`MAX_UPLOAD_MB` in constants).
 
 ## Order flow
 ESCROW: PENDING(UNPAID) → bank slip (PENDING_VERIFICATION → admin) or PayHere webhook → IN_PROGRESS → DELIVERED → COMPLETED (wallet credit after clearance) · revision → IN_PROGRESS · dispute → admin release/refund.

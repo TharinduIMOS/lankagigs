@@ -1,7 +1,8 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { mkdir, readFile, writeFile, unlink } from "node:fs/promises";
-import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
+import { createS3Client, resolveBucket } from "./storage-config";
 import path from "node:path";
 import sharp from "sharp";
 import { MAX_FILE_BYTES, MAX_FILE_MB, MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from "./constants";
@@ -11,7 +12,8 @@ import { MAX_FILE_BYTES, MAX_FILE_MB, MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from "./
  * avatars). Keys starting with "priv/" are only served after an access check
  * in /api/files (NIC scans, bank slips, order deliveries).
  *
- * When S3_BUCKET is set (e.g. Cloudflare R2 on Vercel) files go to that
+ * When object storage is configured (see storage-config.ts: Cloudflare R2 or
+ * the Neon integration on Vercel) files go to that
  * private bucket; otherwise they're stored on local disk under STORAGE_DIR.
  * Either way they are always served through /api/files.
  */
@@ -26,22 +28,21 @@ function resolveKey(key: string) {
   return full;
 }
 
-const s3 = process.env.S3_BUCKET
-  ? new S3Client({
-      region: process.env.S3_REGION ?? "auto",
-      endpoint: process.env.S3_ENDPOINT || undefined,
-      forcePathStyle: Boolean(process.env.S3_ENDPOINT),
-      credentials: {
-        accessKeyId: process.env.S3_ACCESS_KEY_ID ?? "",
-        secretAccessKey: process.env.S3_SECRET_ACCESS_KEY ?? "",
-      },
-    })
-  : null;
+const s3 = createS3Client();
+
+let bucketPromise: Promise<string> | undefined;
+function bucket() {
+  bucketPromise ??= resolveBucket(s3!).catch((e) => {
+    bucketPromise = undefined;
+    throw e;
+  });
+  return bucketPromise;
+}
 
 async function put(key: string, data: Buffer) {
   const full = resolveKey(key);
   if (s3) {
-    await s3.send(new PutObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key, Body: data }));
+    await s3.send(new PutObjectCommand({ Bucket: await bucket(), Key: key, Body: data }));
     return key;
   }
   await mkdir(path.dirname(full), { recursive: true });
@@ -52,7 +53,7 @@ async function put(key: string, data: Buffer) {
 export async function readObject(key: string): Promise<Buffer> {
   const full = resolveKey(key);
   if (s3) {
-    const res = await s3.send(new GetObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key }));
+    const res = await s3.send(new GetObjectCommand({ Bucket: await bucket(), Key: key }));
     return Buffer.from(await res.Body!.transformToByteArray());
   }
   return readFile(full);
@@ -62,7 +63,7 @@ export async function deleteObject(key: string | null | undefined) {
   if (!key) return;
   const full = resolveKey(key);
   if (s3) {
-    await s3.send(new DeleteObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key })).catch(() => {});
+    await s3.send(new DeleteObjectCommand({ Bucket: await bucket(), Key: key })).catch(() => {});
     return;
   }
   await unlink(full).catch(() => {});

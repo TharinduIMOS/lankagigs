@@ -17,4 +17,5 @@ fi
 
 DATABASE_URL="$MIGRATE_URL" npx prisma migrate deploy
 DATABASE_URL="$MIGRATE_URL" npx prisma db seed
+npx tsx scripts/check-storage.ts || echo "WARNING: object storage is not working; uploads will fail."
 DATABASE_URL="$RUNTIME_URL" npx next build
