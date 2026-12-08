@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { lkr, mediaUrl, timeAgo } from "@/lib/format";
 import { getSettings } from "@/lib/settings";
+import { MAX_FILE_MB } from "@/lib/constants";
 import { checkoutHash, formatAmount, payhereCheckoutUrl, payhereConfigured } from "@/lib/payhere";
 import {
   acceptDeliveryAction, addOrderNoteAction, cancelOrderAction, deliverAction, leaveReviewAction,
@@ -124,7 +125,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
               <input type="hidden" name="orderId" value={order.id} />
               <textarea name="message" required rows={3} className="input" placeholder="Message to the buyer" aria-label="Delivery message" />
               <input name="files" type="file" multiple className="text-sm" aria-label="Delivery files" />
-              <p className="text-xs text-stone-500">Max 25 MB per file. For large videos, share a Google Drive link in the message.</p>
+              <p className="text-xs text-stone-500">Max {MAX_FILE_MB} MB per file. For large videos, share a Google Drive link in the message.</p>
               <SubmitButton>Deliver now</SubmitButton>
             </ActionForm>
           </section>

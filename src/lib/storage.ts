@@ -1,17 +1,19 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { mkdir, readFile, writeFile, unlink } from "node:fs/promises";
+import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import path from "node:path";
 import sharp from "sharp";
-import { MAX_UPLOAD_BYTES } from "./constants";
+import { MAX_FILE_BYTES, MAX_FILE_MB, MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from "./constants";
 
 /**
  * File storage. Keys starting with "pub/" are public (portfolio, gig images,
  * avatars). Keys starting with "priv/" are only served after an access check
  * in /api/files (NIC scans, bank slips, order deliveries).
  *
- * Local disk is used now; swap the three functions below for an S3/R2 client
- * when deploying to a host without persistent disk.
+ * When S3_BUCKET is set (e.g. Cloudflare R2 on Vercel) files go to that
+ * private bucket; otherwise they're stored on local disk under STORAGE_DIR.
+ * Either way they are always served through /api/files.
  */
 const ROOT = path.resolve(process.env.STORAGE_DIR ?? "./storage");
 
@@ -24,20 +26,46 @@ function resolveKey(key: string) {
   return full;
 }
 
+const s3 = process.env.S3_BUCKET
+  ? new S3Client({
+      region: process.env.S3_REGION ?? "auto",
+      endpoint: process.env.S3_ENDPOINT || undefined,
+      forcePathStyle: Boolean(process.env.S3_ENDPOINT),
+      credentials: {
+        accessKeyId: process.env.S3_ACCESS_KEY_ID ?? "",
+        secretAccessKey: process.env.S3_SECRET_ACCESS_KEY ?? "",
+      },
+    })
+  : null;
+
 async function put(key: string, data: Buffer) {
   const full = resolveKey(key);
+  if (s3) {
+    await s3.send(new PutObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key, Body: data }));
+    return key;
+  }
   await mkdir(path.dirname(full), { recursive: true });
   await writeFile(full, data);
   return key;
 }
 
-export async function readObject(key: string) {
-  return readFile(resolveKey(key));
+export async function readObject(key: string): Promise<Buffer> {
+  const full = resolveKey(key);
+  if (s3) {
+    const res = await s3.send(new GetObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key }));
+    return Buffer.from(await res.Body!.transformToByteArray());
+  }
+  return readFile(full);
 }
 
 export async function deleteObject(key: string | null | undefined) {
   if (!key) return;
-  await unlink(resolveKey(key)).catch(() => {});
+  const full = resolveKey(key);
+  if (s3) {
+    await s3.send(new DeleteObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key })).catch(() => {});
+    return;
+  }
+  await unlink(full).catch(() => {});
 }
 
 function newId() {
@@ -60,7 +88,7 @@ type ImageOptions = {
  */
 export async function saveImage(file: File, opts: ImageOptions) {
   if (!(file instanceof File) || file.size === 0) throw new UploadError("Please choose an image.");
-  if (file.size > MAX_UPLOAD_BYTES) throw new UploadError("Image must be 8 MB or smaller.");
+  if (file.size > MAX_UPLOAD_BYTES) throw new UploadError(`Image must be ${MAX_UPLOAD_MB} MB or smaller.`);
   const input = Buffer.from(await file.arrayBuffer());
 
   let meta: sharp.Metadata;
@@ -96,12 +124,10 @@ export async function saveImage(file: File, opts: ImageOptions) {
   return put(key, out);
 }
 
-const MAX_FILE_BYTES = 25 * 1024 * 1024;
-
 /** Delivery / requirement attachments: images, PDF, ZIP, MP4 (checked by magic bytes). */
 export async function savePrivateFile(file: File, folder: string) {
   if (!(file instanceof File) || file.size === 0) throw new UploadError("Empty file.");
-  if (file.size > MAX_FILE_BYTES) throw new UploadError("Files must be 25 MB or smaller. Share bigger files with a Google Drive link.");
+  if (file.size > MAX_FILE_BYTES) throw new UploadError(`Files must be ${MAX_FILE_MB} MB or smaller. Share bigger files with a Google Drive link.`);
   const buf = Buffer.from(await file.arrayBuffer());
   const ext = sniff(buf);
   if (!ext) throw new UploadError("Allowed file types: JPG, PNG, WEBP, PDF, ZIP, MP4.");

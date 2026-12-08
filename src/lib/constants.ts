@@ -20,5 +20,10 @@ export const CATEGORIES = [
 
 export const SESSION_COOKIE = "lg_session";
 export const SESSION_DAYS = 30;
-export const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
+// Vercel rejects request bodies over 4.5 MB, so uploads are smaller there.
+export const ON_VERCEL = Boolean(process.env.VERCEL);
+export const MAX_UPLOAD_MB = ON_VERCEL ? 4 : 8;
+export const MAX_FILE_MB = ON_VERCEL ? 4 : 25;
+export const MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024;
+export const MAX_FILE_BYTES = MAX_FILE_MB * 1024 * 1024;
 export const AUTO_COMPLETE_DAYS = 3;
