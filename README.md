@@ -15,7 +15,7 @@ See `CLAUDE.md` for architecture, security rules and roadmap.
 
 ## Deploy to Vercel
 1. Import the GitHub repo in Vercel (framework: Next.js; `vercel.json` sets the build command).
-2. Storage → add **Neon Postgres**; set `DIRECT_URL` to its unpooled URL.
+2. Storage → add **Neon Postgres** and connect it to the project.
 3. Create a private Cloudflare R2 bucket + API token; set `S3_BUCKET`, `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`.
 4. Set `APP_URL`, `CRON_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` (see `.env.example`), then redeploy.
 

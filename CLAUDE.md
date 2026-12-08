@@ -28,14 +28,14 @@ Next.js 15 (App Router, server actions) · TypeScript · Tailwind v4 · PostgreS
 - Payment mode (BOOKING / ESCROW / BOTH), commission and clearance days are admin settings (`Setting` table).
 
 ## Deployment (Vercel)
-- `vercel.json`: build runs `prisma migrate deploy && prisma db seed && next build`; daily cron hits `/api/cron` (Vercel sends `CRON_SECRET` as Bearer).
-- Postgres on Neon: `DATABASE_URL` (pooled) + `DIRECT_URL` (direct, for migrations).
+- `vercel.json`: build runs `scripts/vercel-build.sh` (migrate + seed on the unpooled URL, then `next build`); daily cron hits `/api/cron` (Vercel sends `CRON_SECRET` as Bearer).
+- Postgres on Neon: `DATABASE_URL` (pooled, runtime); migrations use `DIRECT_URL` or Neon's `DATABASE_URL_UNPOOLED` if set.
 - Files: set `S3_*` env vars (Cloudflare R2, private bucket); without them storage is local disk. Uploads are capped at 4 MB on Vercel (`MAX_UPLOAD_MB` in constants).
 
 ## Order flow
 ESCROW: PENDING(UNPAID) → bank slip (PENDING_VERIFICATION → admin) or PayHere webhook → IN_PROGRESS → DELIVERED → COMPLETED (wallet credit after clearance) · revision → IN_PROGRESS · dispute → admin release/refund.
 BOOKING: PENDING → seller accepts → IN_PROGRESS → … (no money handled, commission 0).
-DELIVERED orders auto-complete after 3 days via `GET /api/cron` (Bearer CRON_SECRET), run hourly.
+DELIVERED orders auto-complete after 3 days via `GET /api/cron` (Bearer CRON_SECRET), daily on Vercel.
 
 ## Not done yet (roadmap)
 SMS OTP (Notify.lk/Text.lk) · email verification & password reset · 2FA for admins · direct-to-R2 uploads (Vercel caps request bodies at 4.5 MB) · Sinhala/Tamil UI · notifications · buyer requests/job posts · seller levels · real-time chat (currently 4s polling).
